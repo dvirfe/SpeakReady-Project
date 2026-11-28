@@ -6,23 +6,11 @@ namespace Model;
 // הנתונים הנדרשים ליצירת משתמש חדש במערכת.
 public class CreateUserRequest
 {
-    [Required]
-    [StringLength(50, MinimumLength = 3)]
-    [RegularExpression(@"^[A-Za-z0-9_.-]+$")]
-    public string Username { get; set; } = "";
-
-    [Required]
-    [StringLength(100)]
-    public string FullName { get; set; } = "";
-
-    [Required]
-    [EmailAddress]
-    [StringLength(254)]
-    public string Email { get; set; } = "";
-
-    [Required]
-    [StringLength(128, MinimumLength = 8)]
-    public string Password { get; set; } = "";
+    // nullable מאפשר למחלקה המשותפת להחזיר את כל השגיאות גם כששדה חסר ב-JSON.
+    public string? Username { get; set; } = "";
+    public string? FullName { get; set; } = "";
+    public string? Email { get; set; } = "";
+    public string? Password { get; set; } = "";
 }
 
 // הנתונים שהמשתמש שולח בעת התחברות.
@@ -40,18 +28,13 @@ public class LoginRequest
 // הנתונים הנדרשים לשינוי כתובת הדוא"ל.
 public class UpdateEmailRequest
 {
-    [Required]
-    [EmailAddress]
-    [StringLength(254)]
-    public string Email { get; set; } = "";
+    public string? Email { get; set; } = "";
 }
 
-// הנתונים הנדרשים לשינוי סיסמה.
+// גם סיסמה חדשה בעדכון נבדקת באותם כללים.
 public class UpdatePasswordRequest
 {
-    [Required]
-    [StringLength(128, MinimumLength = 8)]
-    public string Password { get; set; } = "";
+    public string? Password { get; set; } = "";
 }
 
 // הנתונים הנדרשים לשינוי תפקיד המשתמש.
