@@ -160,3 +160,7 @@ PUT {{SpeakReady_HostAddress}}/api/users/{{testId}}/password
 Content-Type: application/json
 
 {"password":"abcdefgh"}
+
+### Stage 12: use a disposable account ID from registration; never deactivate your administrator.
+# The existing role and active endpoints are now connected to /admin/users.
+# Verify role changes persist, inactive login returns 401, and reactivation restores login.
