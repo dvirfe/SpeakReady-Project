@@ -1,60 +1,83 @@
-﻿@page "/admin/users"
+@page "/admin/users"
+@using System.Net.Http.Json
+@using System.Text.Json
+@using System.Text.Json.Serialization
+@implements IDisposable
+@inject HttpClient Http
+@inject UserSession Session
 <PageTitle>ניהול משתמשים | SpeakReady</PageTitle>
 
 <RoleArea AllowedRole="UserRole.Admin">
     <div class="sr-page container">
         <InnerHeading Eyebrow="ניהול האתר" Title="האנשים שמאחורי המסלולים." Description="משתמשים, תפקידים ובקשות הצטרפות למורים." />
         <a class="sr-text-link" href="/admin">חזרה לאזור המנהל</a>
-        <p class="sr-demo-note mt-3">שמות וכתובות לדוגמה. הכפתורים אינם משנים חשבונות או הרשאות.</p>
-        <div class="sr-table-wrap">
-            <table class="table sr-table">
-                <caption>רשימת משתמשים לדוגמה</caption>
-                <thead>
-                    <tr>
-                        <th scope="col">שם</th>
-                        <th scope="col">דואר אלקטרוני</th>
-                        <th scope="col">תפקיד</th>
-                        <th scope="col">מצב</th>
-                        <th scope="col">ניהול</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <th scope="row">נועה לוי</th>
-                        <td>
-                            <bdi>noa@example.com</bdi>
-                        </td>
-                        <td>תלמיד</td>
-                        <td>פעיל</td>
-                        <td>
-                            <button class="btn btn-outline-primary btn-sm" type="button" disabled>עריכה</button>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row">דנה כהן</th>
-                        <td>
-                            <bdi>dana@example.com</bdi>
-                        </td>
-                        <td>מורה</td>
-                        <td>פעיל</td>
-                        <td>
-                            <button class="btn btn-outline-primary btn-sm" type="button" disabled>עריכה</button>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row">איתי ישראלי</th>
-                        <td>
-                            <bdi>itai@example.com</bdi>
-                        </td>
-                        <td>תלמיד</td>
-                        <td>לא פעיל</td>
-                        <td>
-                            <button class="btn btn-outline-primary btn-sm" type="button" disabled>הפעלה</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <p class="alert alert-danger mt-3" role="alert">@errorMessage</p>
+        }
+        @if (isLoading)
+        {
+            <p role="status">טוענים משתמשים...</p>
+        }
+        else if (!loaded)
+        {
+            <button class="btn btn-outline-primary" @onclick="LoadUsersAsync">ניסיון נוסף</button>
+        }
+        else
+        {
+            <label class="form-label mt-3" for="user-search">חיפוש לפי שם, שם משתמש או אימייל</label>
+            <input id="user-search" class="form-control mb-3" type="search"
+                   @bind="searchText" @bind:event="oninput" @bind:after="ResetPage" />
+            var filtered = GetFilteredUsers();
+            int pageCount = Math.Max(1, (filtered.Count + PageSize - 1) / PageSize);
+            <p role="status">נמצאו @filtered.Count משתמשים</p>
+            <div class="sr-table-wrap">
+                <table class="table sr-table">
+                    <caption>משתמשי SpeakReady</caption>
+                    <thead><tr>
+                        <th scope="col">שם מלא</th><th scope="col">שם משתמש</th>
+                        <th scope="col">דואר אלקטרוני</th><th scope="col">תפקיד</th>
+                        <th scope="col">מצב</th><th scope="col">ניהול</th>
+                    </tr></thead>
+                    <tbody>
+                        @foreach (var user in filtered.Skip((currentPage - 1) * PageSize).Take(PageSize))
+                        {
+                            <tr @key="user.Id">
+                                <th scope="row">@user.FullName</th>
+                                <td><bdi>@user.Username</bdi></td>
+                                <td><bdi>@user.Email</bdi></td>
+                                <td><span class="badge @RoleBadge(user.Role)">@RoleText(user.Role)</span></td>
+                                <td><span class="badge @(user.IsActive ? "text-bg-success" : "text-bg-secondary")">@(user.IsActive ? "פעיל" : "לא פעיל")</span></td>
+                                <td>
+                                    @if (user.Id == Session.UserId)
+                                    {
+                                        <span>זה אתה</span>
+                                    }
+                                    else
+                                    {
+                                        <div class="d-flex flex-wrap gap-2" aria-busy="@busyUsers.Contains(user.Id)">
+                                            <button class="btn btn-outline-primary btn-sm" disabled="@busyUsers.Contains(user.Id)"
+                                                    @onclick="() => ChangeRoleAsync(user)">@($"הפוך ל{RoleText(NextRole(user.Role))}")</button>
+                                            <button class="btn btn-outline-primary btn-sm" disabled="@busyUsers.Contains(user.Id)"
+                                                    @onclick="() => ChangeActiveAsync(user)">@(user.IsActive ? "הפוך ללא פעיל" : "הפוך לפעיל")</button>
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        @if (filtered.Count == 0)
+                        {
+                            <tr><td colspan="6">אין משתמשים להצגה.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <nav class="d-flex align-items-center gap-3 mt-3" aria-label="עמודי משתמשים">
+                <button class="btn btn-outline-primary" disabled="@(currentPage <= 1)" @onclick="PreviousPage">הקודם</button>
+                <span>עמוד @currentPage מתוך @pageCount</span>
+                <button class="btn btn-outline-primary" disabled="@(currentPage >= pageCount)" @onclick="NextPage">הבא</button>
+            </nav>
+        }
         <section class="sr-panel mt-4">
             <h2>בקשות להצטרפות כמורה</h2>
             <div class="sr-request">
@@ -77,8 +100,127 @@
                     <button class="btn btn-outline-primary" type="button" disabled>דחייה</button>
                 </div>
             </div>
-            <p class="small mb-0">פעולות הניהול יהיו זמינות בשלב המימוש.</p>
+            <p class="small mb-0">בקשות ההצטרפות הן להדגמה בלבד ואינן מחוברות למשתמשים בטבלה.</p>
         </section>
     </div>
 </RoleArea>
 
+
+@code {
+    private const int PageSize = 10;
+    private static readonly JsonSerializerOptions jsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+    private readonly CancellationTokenSource cancellation = new();
+    private readonly HashSet<int> busyUsers = new();
+    private List<User> users = new();
+    private string searchText = "";
+    private string? errorMessage;
+    private int currentPage = 1;
+    private bool isLoading = true;
+    private bool loaded;
+
+    private bool CanManage => Session.IsLoggedIn && Session.Role == UserRole.Admin;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (CanManage) await LoadUsersAsync();
+    }
+
+    private async Task LoadUsersAsync()
+    {
+        if (!CanManage) return;
+        isLoading = true;
+        errorMessage = null;
+        try
+        {
+            users = await Http.GetFromJsonAsync<List<User>>("api/users", jsonOptions, cancellation.Token) ?? new();
+            loaded = true;
+            currentPage = 1;
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
+        {
+            errorMessage = "לא ניתן לטעון את המשתמשים. נסו שוב.";
+        }
+        finally { isLoading = false; }
+    }
+
+    private List<User> GetFilteredUsers()
+    {
+        string text = searchText.Trim();
+        var result = new List<User>();
+        foreach (User user in users)
+        {
+            if (user.Username.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || user.Email.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || user.FullName.Contains(text, StringComparison.OrdinalIgnoreCase)) result.Add(user);
+        }
+        return result;
+    }
+
+    private void ResetPage() { currentPage = 1; }
+    private void PreviousPage() { if (currentPage > 1) currentPage--; }
+    private void NextPage() { if (currentPage * PageSize < GetFilteredUsers().Count) currentPage++; }
+
+    private static UserRole NextRole(UserRole role)
+    {
+        if (role == UserRole.Teacher) return UserRole.Admin;
+        return UserRole.Teacher;
+    }
+
+    private static string RoleText(UserRole role)
+    {
+        if (role == UserRole.Admin) return "מנהל";
+        if (role == UserRole.Teacher) return "מורה";
+        return "תלמיד";
+    }
+
+    private static string RoleBadge(UserRole role)
+    {
+        if (role == UserRole.Admin) return "text-bg-danger";
+        if (role == UserRole.Teacher) return "text-bg-primary";
+        return "text-bg-warning";
+    }
+
+    private async Task ChangeRoleAsync(User user)
+    {
+        UserRole next = NextRole(user.Role);
+        await UpdateAsync(user, "role", new UpdateRoleRequest { Role = next }, () =>
+        {
+            user.Role = next;
+            user.TeacherRequestStatus = next == UserRole.Teacher ? TeacherRequestState.Approved : TeacherRequestState.None;
+        });
+    }
+
+    private async Task ChangeActiveAsync(User user)
+    {
+        bool next = !user.IsActive;
+        await UpdateAsync(user, "active", new UpdateActiveRequest { IsActive = next }, () => user.IsActive = next);
+    }
+
+    private async Task UpdateAsync<T>(User user, string operation, T request, Action onSuccess)
+    {
+        if (!CanManage || user.Id == Session.UserId || !busyUsers.Add(user.Id)) return;
+        errorMessage = null;
+        try
+        {
+            using var response = await Http.PutAsJsonAsync($"api/users/{user.Id}/{operation}", request, cancellation.Token);
+            if (response.IsSuccessStatusCode) onSuccess();
+            else errorMessage = "השינוי לא נשמר. נסו שוב או טענו מחדש את הרשימה.";
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            errorMessage = "לא התקבל אישור לשמירה. טענו את הדף מחדש כדי לבדוק את מצב המשתמש.";
+        }
+        finally { busyUsers.Remove(user.Id); }
+    }
+
+    public void Dispose()
+    {
+        cancellation.Cancel();
+        cancellation.Dispose();
+    }
+}
