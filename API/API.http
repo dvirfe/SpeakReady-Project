@@ -50,13 +50,13 @@ Content-Type: application/json
   "password": "Demo-Only-123!"
 }
 
-### 400: מידע לא תקין
+### 400: שלוש שגיאות מהמחלקה המשותפת: שם משתמש, אימייל וסיסמה
 POST {{SpeakReady_HostAddress}}/api/users
 Content-Type: application/json
 
 {
   "username": "a",
-  "fullName": "",
+  "fullName": "משתמש בדיקה",
   "email": "invalid",
   "password": "x"
 }
@@ -142,3 +142,21 @@ Content-Type: application/json
 
 {"email":"nobody@speakready.example"}
 
+
+### 400: סיסמה ללא ספרה אינה תקינה גם בבקשה ישירה ל-API
+POST {{SpeakReady_HostAddress}}/api/users
+Content-Type: application/json
+
+{"username":"valid_user","fullName":"בדיקה","email":"valid@example.com","password":"abcdefgh"}
+
+### 400: אימייל ללא נקודה אחרי @
+POST {{SpeakReady_HostAddress}}/api/users
+Content-Type: application/json
+
+{"username":"valid_user","fullName":"בדיקה","email":"a@b","password":"Test1234"}
+
+### 400: סיסמה חדשה בעדכון חייבת לעמוד באותם כללים
+PUT {{SpeakReady_HostAddress}}/api/users/{{testId}}/password
+Content-Type: application/json
+
+{"password":"abcdefgh"}

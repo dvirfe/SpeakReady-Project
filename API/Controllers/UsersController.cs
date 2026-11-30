@@ -33,8 +33,14 @@ public class UsersController(UserDB users) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<User>> Add(CreateUserRequest request)
     {
-        string username = request.Username.Trim();
-        string email = request.Email.Trim();
+        List<string> errors = UserValidator.Validate(request);
+        if (errors.Count > 0)
+        {
+            Console.WriteLine("[Register] Failed, invalid data");
+            return BadRequest(errors);
+        }
+        string username = request.Username!.Trim();
+        string email = request.Email!.Trim();
         if (await users.UsernameExistsAsync(username))
         {
             Console.WriteLine("[Register] Failed, username taken");
@@ -45,7 +51,7 @@ public class UsersController(UserDB users) : ControllerBase
             Console.WriteLine("[Register] Failed, email taken");
             return Conflict(new { message = "כתובת הדואר כבר רשומה." });
         }
-        var user = new User(username, request.FullName.Trim(), email, request.Password);
+        var user = new User(username, request.FullName!.Trim(), email, request.Password!);
         try { user.Id = await users.AddUserAsync(user); }
         catch (DuplicateUserException)
         {
@@ -74,17 +80,21 @@ public class UsersController(UserDB users) : ControllerBase
     [HttpPut("{id:int:min(1)}/password")]
     public async Task<IActionResult> UpdatePassword(int id, UpdatePasswordRequest request)
     {
+        string error = UserValidator.ValidatePassword(request.Password);
+        if (error != "") return BadRequest(new[] { error });
         if (await users.GetUserByIdAsync(id) is null) return NotFound();
-        await users.UpdatePasswordAsync(id, request.Password);
+        await users.UpdatePasswordAsync(id, request.Password!);
         return NoContent();
     }
 
     [HttpPut("{id:int:min(1)}/email")]
     public async Task<IActionResult> UpdateEmail(int id, UpdateEmailRequest request)
     {
+        string error = UserValidator.ValidateEmail(request.Email);
+        if (error != "") return BadRequest(new[] { error });
         var user = await users.GetUserByIdAsync(id);
         if (user is null) return NotFound();
-        var email = request.Email.Trim();
+        var email = request.Email!.Trim();
         if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase) && await users.EmailExistsAsync(email))
             return Conflict(new { message = "כתובת הדואר כבר רשומה." });
         try { await users.UpdateEmailAsync(id, email); }
