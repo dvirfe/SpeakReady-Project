@@ -1,0 +1,150 @@
+@page "/profile"
+@using Microsoft.AspNetCore.Components.Forms
+@using System.Net.Http.Json
+@inject UserSession Session
+@inject NavigationManager Navigation
+@inject HttpClient Http
+
+<PageTitle>עריכת פרופיל | SpeakReady</PageTitle>
+@if (Session.IsLoggedIn)
+{
+    <div class="sr-page container">
+        <InnerHeading Eyebrow="החשבון שלי" Title="עריכת פרופיל" Description="@Session.FullName" />
+        <div class="row g-4">
+            <section class="col-lg-6">
+                <div class="sr-panel h-100">
+                    <h2>תמונת פרופיל</h2>
+                    <div class="sr-avatar sr-preview my-4">
+                        @if (preview != null || Session.ProfileImageUrl.Length > 0)
+                        {
+                            <img src="@(preview ?? Session.ProfileImageUrl)" alt="תמונת פרופיל" />
+                        }
+                        else { @Session.Initial }
+                    </div>
+                    <label class="form-label" for="picture">בחירת תמונה (JPG או PNG)</label>
+                    <InputFile @key="fileKey" id="picture" class="form-control" accept=".png,.jpg,.jpeg"
+                               disabled="@imageBusy" OnChange="SelectImageAsync" />
+                    <p class="mt-2" role="status">@imageMessage</p>
+                    @if (selected != null)
+                    {
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-primary" disabled="@imageBusy" @onclick="SaveImageAsync">שמירת התמונה</button>
+                            <button class="btn btn-outline-primary" disabled="@imageBusy" @onclick="CancelImage">ביטול</button>
+                        </div>
+                    }
+                </div>
+            </section>
+            <section class="col-lg-6">
+                <div class="sr-panel h-100">
+                    <h2>שינוי סיסמה</h2>
+                    <p>לפחות 8 תווים, כולל אות וספרה.</p>
+                    <fieldset disabled="@passwordBusy">
+                        <Field Id="new-password" Label="סיסמה חדשה" Type="password" Dir="ltr"
+                               Autocomplete="new-password" MaxLength="@UserValidator.PasswordMaxLength" @bind-Value="password" />
+                        <Field Id="repeat-password" Label="אימות סיסמה חדשה" Type="password" Dir="ltr"
+                               Autocomplete="new-password" MaxLength="@UserValidator.PasswordMaxLength" @bind-Value="confirm" />
+                        <button class="btn btn-primary" @onclick="SavePasswordAsync">שמירת הסיסמה</button>
+                    </fieldset>
+                    <p role="status" class="mt-2">@passwordMessage</p>
+                </div>
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    private byte[]? selected;
+    private string? preview, imageMessage, passwordMessage, password, confirm;
+    private bool imageBusy, passwordBusy;
+    private int fileKey;
+
+    protected override void OnInitialized()
+    {
+        if (!Session.IsLoggedIn) Navigation.NavigateTo("/login");
+    }
+
+    private void CancelImage()
+    {
+        selected = null;
+        preview = imageMessage = null;
+        fileKey++;
+    }
+
+    private async Task SelectImageAsync(InputFileChangeEventArgs args)
+    {
+        if (imageBusy) return;
+        imageBusy = true;
+        selected = null;
+        preview = null;
+        imageMessage = "מכינים תצוגה מקדימה…";
+        try
+        {
+            if (args.File.ContentType is not ("image/jpeg" or "image/png"))
+                throw new InvalidDataException();
+            var file = await args.File.RequestImageFileAsync("image/jpeg", ProfileImage.MaxSide, ProfileImage.MaxSide)
+                .AsTask().WaitAsync(TimeSpan.FromSeconds(8));
+            using var stream = file.OpenReadStream(ProfileImage.MaxBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            byte[] bytes = buffer.ToArray();
+            if (!ProfileImage.HasJpegMarkers(bytes)) throw new InvalidDataException();
+            selected = bytes;
+            preview = ProfileImage.DataUrl(bytes);
+            imageMessage = "זו תצוגה מקדימה. התמונה עדיין לא נשמרה.";
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or InvalidDataException or Microsoft.JSInterop.JSException or InvalidOperationException)
+        {
+            CancelImage();
+            imageMessage = "לא הצלחנו לקרוא את התמונה. בחרו קובץ JPG או PNG תקין עד 1MB לאחר הקטנה.";
+        }
+        finally { imageBusy = false; }
+    }
+
+    private async Task SaveImageAsync()
+    {
+        if (imageBusy || selected == null || !Session.IsLoggedIn) return;
+        imageBusy = true;
+        int id = Session.UserId;
+        imageMessage = "שומרים תמונה…";
+        try
+        {
+            using var response = await Http.PutAsJsonAsync($"api/users/{id}/image", selected);
+            response.EnsureSuccessStatusCode();
+            if (Session.UserId != id) return;
+            Session.SetProfileImage(selected);
+            CancelImage();
+            imageMessage = "התמונה נשמרה.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            imageMessage = "לא התקבל אישור לשמירת התמונה. נסו שוב.";
+        }
+        finally { imageBusy = false; }
+    }
+
+    private async Task SavePasswordAsync()
+    {
+        if (passwordBusy || !Session.IsLoggedIn) return;
+        passwordMessage = UserValidator.ValidatePassword(password);
+        if (passwordMessage != "") return;
+        if (password != confirm)
+        {
+            passwordMessage = "הסיסמאות אינן תואמות.";
+            return;
+        }
+        passwordBusy = true;
+        try
+        {
+            var request = new UpdatePasswordRequest { Password = password };
+            using var response = await Http.PutAsJsonAsync($"api/users/{Session.UserId}/password", request);
+            response.EnsureSuccessStatusCode();
+            password = confirm = "";
+            passwordMessage = "הסיסמה נשמרה.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            passwordMessage = "לא התקבל אישור לשינוי הסיסמה. נסו שוב.";
+        }
+        finally { passwordBusy = false; }
+    }
+}

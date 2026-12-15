@@ -145,6 +145,17 @@ public class UserDB(string connectionString)
             """, id, role.ToString(), "Role update");
     }
 
+    public async Task<byte[]?> GetProfileImageAsync(int id)
+    {
+        using var connection = await OpenAsync();
+        using var command = new MySqlCommand("SELECT ProfileImage FROM Users WHERE UserId = @id", connection);
+        command.Parameters.AddWithValue("@id", id);
+        return await command.ExecuteScalarAsync() as byte[];
+    }
+
+    public Task<bool> UpdateProfileImageAsync(int id, byte[] image) =>
+        UpdateAsync("UPDATE Users SET ProfileImage = @value WHERE UserId = @id", id, image, "Profile image update");
+
     public Task<bool> UpdatePasswordAsync(int id, string password)
     {
         string hashedPassword = BCrypt.Net.BCrypt.HashPassword(password);

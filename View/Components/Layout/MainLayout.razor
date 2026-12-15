@@ -22,6 +22,7 @@
 
         <div class="d-flex align-items-center gap-2">
 
+            <NavLink href="/" Match="NavLinkMatch.All" class="login-link">דף הבית</NavLink>
             <button type="button" class="theme-toggle" @onclick="ToggleTheme">
                 @(isDarkMode ? "מעבר למצב בהיר" : "מעבר למצב כהה")
             </button>
@@ -30,31 +31,43 @@
             {
                 @if (Session.Role == Model.UserRole.Student)
                 {
-                    <a class="login-link" href="/student">אזור תלמיד</a>
+                    <NavLink class="login-link" href="/student">אזור תלמיד</NavLink>
                 }
                 else if (Session.Role == Model.UserRole.Teacher)
                 {
-                    <a class="login-link" href="/teacher">אזור מורה</a>
+                    <NavLink class="login-link" href="/teacher">אזור מורה</NavLink>
                 }
                 else if (Session.Role == Model.UserRole.Admin)
                 {
-                    <a class="login-link" href="/admin">אזור מנהל</a>
+                    <NavLink class="login-link" href="/admin">אזור מנהל</NavLink>
                 }
-                <span class="fw-semibold">
-                    שלום, @Session.Username
-                </span>
-
-                <button type="button"
-                        class="btn btn-outline-primary"
-                        @onclick="Logout">
-                    התנתקות
-                </button>
+                <div class="position-relative" @onkeydown="CloseOnEscape">
+                    <button type="button" class="sr-avatar" aria-label="תפריט משתמש"
+                            aria-expanded="@(menuOpen ? "true" : "false")" @onclick="() => menuOpen = !menuOpen">
+                        @if (Session.ProfileImageUrl.Length > 0)
+                        {
+                            <img src="@Session.ProfileImageUrl" alt="תמונת פרופיל" />
+                        }
+                        else
+                        {
+                            @Session.Initial
+                        }
+                    </button>
+                    @if (menuOpen)
+                    {
+                        <div class="sr-user-menu shadow-sm">
+                            <strong>שלום, <bdi>@Session.Username</bdi></strong>
+                            <NavLink href="/profile">עריכת פרופיל</NavLink>
+                            <button class="btn btn-outline-primary" @onclick="Logout">התנתקות</button>
+                        </div>
+                    }
+                </div>
             }
             else
             {
-                <a class="login-link" href="/login">
+                <NavLink class="login-link" href="/login">
                     כניסה
-                </a>
+                </NavLink>
 
                 <a class="btn btn-primary nav-cta" href="/register">
                     מתחילים לתרגל
@@ -89,6 +102,18 @@
 </div>
 </div>  
 @code {
+    private bool menuOpen;
+    private void CloseOnEscape(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") menuOpen = false;
+    }
+
+    private void OnNavigate(object? sender, LocationChangedEventArgs args)
+    {
+        menuOpen = false;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
     private bool isDarkMode = false;
 
     private void ToggleTheme()
@@ -97,6 +122,7 @@
     }
     protected override void OnInitialized()
     {
+        Navigation.LocationChanged += OnNavigate;
         Session.OnChange += OnSessionChanged;
     }
 
@@ -113,6 +139,7 @@
 
     public void Dispose()
     {
+        Navigation.LocationChanged -= OnNavigate;
         Session.OnChange -= OnSessionChanged;
     }
 }

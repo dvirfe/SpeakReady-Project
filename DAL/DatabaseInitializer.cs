@@ -51,6 +51,20 @@ public static class DatabaseInitializer
             await command.ExecuteNonQueryAsync();
         }
 
+        // CREATE TABLE IF NOT EXISTS does not upgrade existing installations.
+        using (var check = new MySqlCommand("""
+            SELECT COUNT(*) FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Users' AND COLUMN_NAME = 'ProfileImage'
+            """, connection))
+        {
+            if (Convert.ToInt64(await check.ExecuteScalarAsync()) == 0)
+            {
+                using var alter = new MySqlCommand("ALTER TABLE Users ADD COLUMN ProfileImage MEDIUMBLOB NULL", connection);
+                await alter.ExecuteNonQueryAsync();
+                Console.WriteLine("[DB] Added column ProfileImage to Users");
+            }
+        }
+
         Console.WriteLine("[DB] All seven tables are ready");
         // בפרויקט שלנו התפקידים מוגדרים ב-Enum, ולא בטבלה נפרדת.
         Console.WriteLine("[DB] Roles defined by enum: Student, Teacher, Admin");

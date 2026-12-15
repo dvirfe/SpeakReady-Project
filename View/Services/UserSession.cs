@@ -11,12 +11,22 @@ public class UserSession
     public string Email { get; private set; } = string.Empty;
     public UserRole Role { get; private set; }
 
+    public string ProfileImageUrl { get; private set; } = "";
+    public string Initial => Username.Length == 0 ? "?" : Username[..1].ToUpperInvariant();
+
+    public void SetProfileImage(byte[] image)
+    {
+        ProfileImageUrl = ProfileImage.DataUrl(image);
+        OnChange?.Invoke();
+    }
+
     public bool IsLoggedIn => UserId > 0;
 
     public event Action? OnChange;
 
     public void Login(User user)
     {
+        ProfileImageUrl = "";
         UserId = user.Id;
         Username = user.Username;
         FullName = user.FullName;
@@ -31,6 +41,7 @@ public class UserSession
 
     public void Logout()
     {
+        ProfileImageUrl = "";
         UserId = 0;
         Username = string.Empty;
         FullName = string.Empty;

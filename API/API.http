@@ -164,3 +164,12 @@ Content-Type: application/json
 ### Stage 12: use a disposable account ID from registration; never deactivate your administrator.
 # The existing role and active endpoints are now connected to /admin/users.
 # Verify role changes persist, inactive login returns 401, and reactivation restores login.
+
+### Stage 13 — select a disposable testId above. Returns 404 before saving, 200 after saving in /profile.
+GET {{SpeakReady_HostAddress}}/api/users/{{testId}}/image
+
+### Empty image should return 400 and preserve the saved image.
+PUT {{SpeakReady_HostAddress}}/api/users/{{testId}}/image
+Content-Type: application/json
+
+""
