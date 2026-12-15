@@ -154,6 +154,8 @@
             }
 
             Session.Login(user);
+            await LoadImageAsync(user.Id);
+            if (Session.UserId != user.Id) return;
         }
         catch (HttpRequestException)
         {
@@ -180,6 +182,22 @@
         else
         {
             Navigation.NavigateTo("/access-denied");
+        }
+    }
+
+    private async Task LoadImageAsync(int id)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+        try
+        {
+            using var response = await Http.GetAsync($"api/users/{id}/image", timeout.Token);
+            if (!response.IsSuccessStatusCode) return;
+            var image = await response.Content.ReadFromJsonAsync<byte[]>(timeout.Token);
+            if (image != null && Session.UserId == id) Session.SetProfileImage(image);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
+        {
+            // An unavailable picture should not block login.
         }
     }
 }

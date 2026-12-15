@@ -77,6 +77,23 @@ public class UsersController(UserDB users) : ControllerBase
         return NoContent();
     }
 
+    [HttpGet("{id:int:min(1)}/image")]
+    public async Task<ActionResult<byte[]>> GetImage(int id)
+    {
+        byte[]? image = await users.GetProfileImageAsync(id);
+        if (image is null) return NotFound();
+        return Ok(image);
+    }
+
+    [HttpPut("{id:int:min(1)}/image")]
+    public async Task<IActionResult> UpdateImage(int id, [FromBody] byte[] image)
+    {
+        if (image.Length > ProfileImage.MaxBytes || !ProfileImage.HasJpegMarkers(image))
+            return BadRequest("Expected a JPEG image up to 1 MB.");
+        if (!await users.UpdateProfileImageAsync(id, image)) return NotFound();
+        return NoContent();
+    }
+
     [HttpPut("{id:int:min(1)}/password")]
     public async Task<IActionResult> UpdatePassword(int id, UpdatePasswordRequest request)
     {

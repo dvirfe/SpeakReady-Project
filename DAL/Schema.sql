@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS Users (
     Role ENUM('Student','Teacher','Admin') NOT NULL DEFAULT 'Student',
     TeacherRequestStatus ENUM('None','Pending','Approved','Rejected') NOT NULL DEFAULT 'None',
     IsActive BOOLEAN NOT NULL DEFAULT TRUE,
+    ProfileImage MEDIUMBLOB NULL,
     CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
