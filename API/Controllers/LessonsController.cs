@@ -6,39 +6,33 @@ using Model;
 
 namespace API.Controllers;
 
-// נכתב בסיוע AI. מסלול התלמיד מסנן טיוטות גם בפנייה ישירה לפי מזהה.
-[ApiController, Route("api/lessons")]
-public class LessonsController(LessonDB lessons) : ControllerBase
+// בקר משותף למסלולי הלמידה. בודקים תפקיד עדכני בכל בקשה.
+[Authorize, ApiController]
+public abstract class LearningController(UserDB users, UserRole role) : Controller
 {
-    [HttpGet]
-    public Task<List<LessonSummary>> List() => lessons.ListAsync(true);
-
-    [HttpGet("{id:int:min(1)}")]
-    public async Task<IActionResult> Get(int id) =>
-        await lessons.ReadAsync(id,true) is { } item ? Ok(item) : NotFound();
-}
-
-[Authorize, ApiController, Route("api/admin/lessons")]
-public class LessonAdminController(LessonDB lessons, UserDB users) : Controller
-{
-    private int AdminId => int.Parse(User.Identity!.Name!);
+    protected int AccountId => int.Parse(User.Identity!.Name!);
 
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        if (await users.GetUserByIdAsync(AdminId) is not { IsActive:true, Role:UserRole.Admin })
+        if (!User.IsInRole(role.ToString()) ||
+            await users.GetUserByIdAsync(AccountId) is not { IsActive: true } account || account.Role != role)
         {
             context.Result = Forbid();
             return;
         }
         await next();
     }
+}
 
+[Route("api/teacher/lessons")]
+public class LessonsController(LessonDB lessons, UserDB users) : LearningController(users, UserRole.Teacher)
+{
     [HttpGet]
-    public Task<List<LessonSummary>> List() => lessons.ListAsync(false);
+    public Task<List<LessonSummary>> List() => lessons.ListAsync(AccountId);
 
     [HttpGet("{id:int:min(1)}")]
     public async Task<IActionResult> Get(int id) =>
-        await lessons.ReadAsync(id,false) is { } item ? Ok(item) : NotFound();
+        await lessons.ReadAsync(id,AccountId) is { } item ? Ok(item) : NotFound();
 
     [HttpPost]
     [HttpPut("{id:int:min(1)}")]
@@ -46,7 +40,7 @@ public class LessonAdminController(LessonDB lessons, UserDB users) : Controller
     {
         string error = LessonValidator.Validate(lesson);
         if (error.Length > 0) return BadRequest(error);
-        int saved = await lessons.SaveLessonAsync(id,lesson,AdminId);
+        int saved = await lessons.SaveLessonAsync(id,lesson,AccountId);
         return saved == 0 ? NotFound() : Ok(saved);
     }
 
@@ -56,12 +50,12 @@ public class LessonAdminController(LessonDB lessons, UserDB users) : Controller
     {
         string error = LessonValidator.Validate(exercise);
         if (error.Length > 0) return BadRequest(error);
-        int saved = await lessons.SaveExerciseAsync(lessonId,id,exercise);
+        int saved = await lessons.SaveExerciseAsync(lessonId,id,exercise,AccountId);
         return saved == 0 ? Conflict() : Ok(saved);
     }
 
     [HttpDelete("{lessonId:int:min(1)}")]
     [HttpDelete("{lessonId:int:min(1)}/exercises/{exerciseId:int:min(1)}")]
     public async Task<IActionResult> Delete(int lessonId, [FromRoute] int? exerciseId = null) =>
-        await lessons.DeleteAsync(lessonId,exerciseId) ? NoContent() : Conflict();
+        await lessons.DeleteAsync(lessonId,exerciseId,AccountId) ? NoContent() : Conflict();
 }

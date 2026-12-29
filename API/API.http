@@ -174,12 +174,12 @@ Content-Type: application/json
 
 ""
 
-### 200: שיעורים שפורסמו בלבד, כולל מספר התרגילים הפעילים
-GET {{SpeakReady_HostAddress}}/api/lessons
+### יש להתחבר תחילה ולשמור את עוגיית הכניסה בין הבקשות.
+### רשימת השיעורים של המורה המחובר בלבד. ללא כניסה 401, מנהל ותלמיד 403.
+GET {{SpeakReady_HostAddress}}/api/teacher/lessons
 
-### החליפו את המזהה במזהה מהתשובה הקודמת. טיוטה או מזהה חסר מחזירים 404
-@lessonId = 1
-GET {{SpeakReady_HostAddress}}/api/lessons/{{lessonId}}
+### קבוצות של המורה המחובר
+GET {{SpeakReady_HostAddress}}/api/teacher/groups
 
-### 401 ללא עוגיית כניסה של מנהל
-GET {{SpeakReady_HostAddress}}/api/admin/lessons
+### מטלות של התלמיד המחובר לאחר כניסה כתלמיד
+GET {{SpeakReady_HostAddress}}/api/student/tasks

@@ -35,7 +35,7 @@ builder.Services.AddSingleton(new LessonDB(DatabaseInitializer.GetDatabaseConnec
 builder.Services.AddAuthentication("LessonCookie").AddCookie("LessonCookie", options =>
 {
     options.Cookie.Name = "SpeakReady.Lessons";
-    options.Cookie.Path = "/api/admin";
+    options.Cookie.Path = "/api";
     options.ExpireTimeSpan = TimeSpan.FromHours(2);
 });
 builder.Services.AddAuthorization();

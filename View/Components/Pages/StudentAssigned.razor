@@ -1,34 +1,72 @@
-﻿@page "/student/assigned"
-<PageTitle>המסלול עם המורה | SpeakReady</PageTitle>
-
+@page "/student/assigned"
+@using System.Net.Http.Json
+@inject HttpClient Http
+@inject UserSession Session
+<PageTitle>המטלות שלי | SpeakReady</PageTitle>
 <RoleArea AllowedRole="UserRole.Student">
     <div class="sr-page container">
-        <InnerHeading Eyebrow="לומדים עם מורה" Title="הדרך שלך, עם הכוונה אישית." Description="כאן יופיעו השיעורים שהמורה שייך לך, לפי הסדר שקבע." />
-        <nav class="sr-toolbar" aria-label="ניווט תלמיד">
-            <a class="btn btn-outline-primary" href="/student">למסלול העצמאי לדוגמה</a>
-            <a class="sr-text-link" href="/student/report">לדוח האבחון</a>
-        </nav>
-        <p class="sr-demo-note">דוגמת עיצוב לתלמיד עם מורה. לא בוצע שיוך אמיתי.</p>
-        <div class="sr-journey">
-            <section class="sr-landscape sr-meadow" aria-label="שיעורים ששויכו לדוגמה">
+        <InnerHeading Eyebrow="למידה עם מורה" Title="המטלות שלי" Description="כאן יופיעו התרגילים שהמורים שייכו לקבוצות שלך. ההקלטה אישית ואינה נשלחת למורה." />
+        <a class="sr-text-link" href="/student">חזרה למסלול העצמאי</a>
+        <section class="sr-panel my-4">
+            <label for="code">קוד הצטרפות מהמורה</label>
+            <div class="sr-toolbar">
+                <input id="code" class="form-control w-auto" maxlength="12" dir="ltr" @bind="code" />
+                <button class="btn btn-primary" disabled="@busy" @onclick="() => Load(true)">הצטרפות לקבוצה</button>
+                <button class="btn btn-outline-primary" disabled="@busy" @onclick="() => Load(false)">רענון</button>
+            </div>
+            <p role="status">@message</p>
+            @foreach (var group in groups) { <span class="sr-badge">@group.Name</span> }
+        </section>
+        @if (!busy && tasks.Count == 0) { <p>אין מטלות זמינות כרגע.</p> }
+        @foreach (var group in tasks.GroupBy(t => (t.GroupId,t.GroupName)))
+        {
+            <section class="sr-landscape sr-meadow mb-4">
+                <div class="sr-zone-heading"><h2>@group.Key.GroupName</h2></div>
                 <div class="sr-trail">
-                    <LessonStop Number="✓" State="completed" Status="הושלם לדוגמה" Title="קצת על עצמי" Description="שיעור ששויך על ידי המורה לדוגמה." />
-                    <LessonStop Number="2" State="current" Status="שיעור חדש מהמורה" Title="חוויה מהעבר" Description="המיקוד: זמן עבר והרחבת תשובה." />
-                </div>
-                <div class="sr-path-end">
-                    <strong>הדרך ממשיכה כאן</strong>
-                    <p>שיעורים נוספים יופיעו כשהמורה ישייך אותם.</p>
+                    @{ int position = 0; }
+                    @foreach (var task in group)
+                    {
+                        <LessonStop Number="@((++position).ToString())" State="current" Status="@($"עד {task.DueDate:dd.MM.yyyy}")"
+                            Title="@task.Title" Description="@task.Prompt" Href="@($"/student/task/{task.Id}")" LinkText="לפתיחת המטלה" />
+                    }
                 </div>
             </section>
-        </div>
-        <details class="sr-panel mt-4">
-            <summary>איך ייראה המסך לפני שיוך השיעור הראשון?</summary>
-            <div class="sr-empty">
-                <h2>המסלול שלך מחכה לצעד הראשון</h2>
-                <p>המורה עדיין לא שייך לך שיעורים. אפשר להתחיל באבחון כדי להכיר את נקודת הפתיחה.</p>
-                <a class="btn btn-primary" href="/student/diagnostic">לאבחון לדוגמה</a>
-            </div>
-        </details>
+        }
     </div>
 </RoleArea>
 
+@code {
+    private List<GroupInfo> groups = [];
+    private List<ClassTask> tasks = [];
+    private string code = "", message = "";
+    private bool busy;
+    protected override Task OnInitializedAsync() => Load(false);
+    private async Task Load(bool join)
+    {
+        if (busy || Session.Role != UserRole.Student) return;
+        busy = true;
+        message = "";
+        try
+        {
+            if (join)
+            {
+                using var response = await Http.PostAsJsonAsync("api/student/groups",code);
+                if (response.StatusCode == System.Net.HttpStatusCode.BadRequest)
+                {
+                    message = "הקוד אינו תקין או שהקבוצה אינה פעילה.";
+                    return;
+                }
+                response.EnsureSuccessStatusCode();
+                code = "";
+                message = "הצטרפת לקבוצה.";
+            }
+            groups = await Http.GetFromJsonAsync<List<GroupInfo>>("api/student/groups") ?? [];
+            tasks = await Http.GetFromJsonAsync<List<ClassTask>>("api/student/tasks") ?? [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            message = "טעינת המטלות נכשלה. נסו שוב או התחברו מחדש.";
+        }
+        finally { busy = false; }
+    }
+}

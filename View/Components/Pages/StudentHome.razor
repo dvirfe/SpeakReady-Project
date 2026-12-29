@@ -1,58 +1,51 @@
-﻿@page "/student"
-<PageTitle>המסלול שלי | SpeakReady</PageTitle>
-
+@page "/student"
+@page "/student/sample"
+<PageTitle>המסלול העצמאי | SpeakReady</PageTitle>
 <RoleArea AllowedRole="UserRole.Student">
     <div class="sr-page container">
-        <InnerHeading Eyebrow="המסלול האישי שלך" Title="כל צעד מקרב אותך לדיבור בטוח." Description="מתרגלים קצת, לומדים מהמשוב וממשיכים קדימה." />
+        <InnerHeading Eyebrow="המסלול העצמאי" Title="כל צעד מקרב אותך לדיבור בטוח." Description="שש תחנות לתרגול בקצב שלך. אפשר לחזור לכל תחנה ולהקליט שוב." />
         <nav class="sr-toolbar">
-            <a class="btn btn-primary" href="/student/start">מתחילים כאן</a>
-            <a class="btn btn-outline-primary" href="/student/sample">מסלול לדוגמה</a>
-            <a class="sr-text-link" href="/student/assigned">דוגמת מסלול עם מורה</a>
+            <a class="btn btn-primary" href="/student/assigned">מטלות מהמורה והצטרפות לקבוצה</a>
+            <a class="sr-text-link" href="/student/start">מתחילים כאן</a>
         </nav>
-        @if (failed)
-        {
-            <p role="alert">לא הצלחנו לטעון את השיעורים.</p>
-            <button class="btn btn-outline-primary" @onclick="Load">ניסיון נוסף</button>
-        }
-        else if (items == null) { <p>טוענים שיעורים...</p> }
-        else if (items.Count == 0) { <p>עדיין אין שיעורים שפורסמו. בינתיים אפשר להתנסות במסלול לדוגמה.</p> }
-        else
-        {
-            <div class="sr-journey">
-                @for (int i = 0; i < items.Count; i += 2)
-                {
-                    <section class="sr-landscape @zones[(i / 2) % 3]">
-                        <div class="sr-zone-heading"><h2>תחנה @(i / 2 + 1)</h2></div>
-                        <div class="sr-trail">
-                            @for (int j = i; j < Math.Min(i+2, items.Count); j++)
-                            {
-                                var row = items[j];
-                                <LessonStop Number="@((j+1).ToString())" State="current" Status="זמין ללמידה"
-                                    Title="@row.Title" Description="@($"תרגילים פעילים: {row.ActiveCount}")"
-                                    Href="@($"/student/lesson/{row.Id}")" LinkText="לפתיחת השיעור" />
-                            }
-                        </div>
-                    </section>
-                }
-            </div>
-        }
+        <div class="sr-journey">
+            <section class="sr-landscape sr-meadow" aria-labelledby="meadow-title">
+                <div class="sr-zone-heading">
+                    <span class="sr-kicker">אזור 01 · יוצאים לדרך</span>
+                    <h2 id="meadow-title">מתחילים מהקול שלך</h2>
+                    <p>מכירים את נקודת הפתיחה ובונים ביטחון.</p>
+                </div>
+                <div class="sr-trail">
+                    <LessonStop Number="1" State="current" Status="תרגול עצמאי" Title="מכירים את נקודת הפתיחה" Description="מספרים על המקום שבו גרים." Href="/student/practice/1" LinkText="לתרגול" />
+                    <LessonStop Number="2" State="current" Status="תרגול עצמאי" Title="קצת על עצמי" Description="מציגים את עצמנו ומספרים על תחביבים." Href="/student/practice/2" LinkText="לתרגול" />
+                </div>
+            </section>
+            <section class="sr-landscape sr-forest" id="next-lesson" aria-labelledby="forest-title">
+                <div class="sr-zone-heading">
+                    <span class="sr-kicker">אזור 02 · צוברים ביטחון</span>
+                    <h2 id="forest-title">יש לך סיפור לספר</h2>
+                    <p>מחברים משפטים לתשובה שיש בה תוכן.</p>
+                </div>
+                <div class="sr-trail">
+                    <LessonStop Number="3" State="current" Status="תרגול עצמאי" Title="חוויה מהעבר" Description="מספרים מה קרה, עם מי היינו ואיך הרגשנו." Href="/student/practice/3" LinkText="לתרגול" />
+                    <LessonStop Number="4" State="current" Status="תרגול עצמאי" Title="בונים תשובה מלאה" Description="מוסיפים סיבה ודוגמה לכל רעיון." Href="/student/practice/4" LinkText="לתרגול" />
+                </div>
+            </section>
+            <section class="sr-landscape sr-mountain" aria-labelledby="mountain-title">
+                <div class="sr-zone-heading">
+                    <span class="sr-kicker">אזור 03 · מרחיבים אופקים</span>
+                    <h2 id="mountain-title">מדברים עם יותר ביטחון</h2>
+                    <p>מתרגלים דעה אישית ומציגים מטרה אישית.</p>
+                </div>
+                <div class="sr-trail">
+                    <LessonStop Number="5" State="current" Status="תרגול עצמאי" Title="הדעה שלי חשובה" Description="בוחרים עמדה ומסבירים אותה." Href="/student/practice/5" LinkText="לתרגול" />
+                    <LessonStop Number="6" State="current" Status="תרגול עצמאי" Title="עוצרים לראות את הדרך" Description="מסכמים מטרה אישית ואת הדרך להשגתה." Href="/student/practice/6" LinkText="לתרגול" />
+                </div>
+                <div class="sr-path-end">
+                    <strong>הדרך שלך ממשיכה מכאן.</strong>
+                    <p>עוד הזדמנויות לתרגל, בקצב שלך.</p>
+                </div>
+            </section>
+        </div>
     </div>
 </RoleArea>
-
-@using System.Net.Http.Json
-@inject HttpClient Http
-@inject UserSession Session
-@code {
-    // נכתב בסיוע AI. מציגים את השיעורים לפי הסדר שהתקבל מהשרת.
-    private readonly string[] zones = ["sr-meadow", "sr-forest", "sr-mountain"];
-    private List<LessonSummary>? items;
-    private bool failed;
-    protected override Task OnInitializedAsync() => Load();
-    private async Task Load()
-    {
-        if (Session.Role != UserRole.Student) return;
-        failed = false;
-        try { items = await Http.GetFromJsonAsync<List<LessonSummary>>("api/lessons"); }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException) { failed = true; }
-    }
-}

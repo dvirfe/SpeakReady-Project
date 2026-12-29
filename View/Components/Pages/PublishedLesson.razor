@@ -1,11 +1,11 @@
-@page "/student/lesson/{Id:int}"
+@page "/student/task/{Id:int}"
 @using System.Net.Http.Json
 @inject HttpClient Http
 @inject UserSession Session
 <PageTitle>שיעור | SpeakReady</PageTitle>
 <RoleArea AllowedRole="UserRole.Student">
     <div class="sr-page container">
-        <a class="sr-text-link" href="/student">חזרה למסלול</a>
+        <a class="sr-text-link" href="/student/assigned">חזרה למסלול</a>
         @if (error != null) { <p role="alert">@error</p> }
         else if (data == null) { <p>טוענים שיעור...</p> }
         else
@@ -50,7 +50,7 @@
         index = 0;
         try
         {
-            var result = await Http.GetFromJsonAsync<LessonDetails>($"api/lessons/{requested}");
+            var result = await Http.GetFromJsonAsync<LessonDetails>($"api/student/tasks/{requested}");
             if (requested == Id) data = result;
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
