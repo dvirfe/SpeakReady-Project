@@ -1,0 +1,61 @@
+@page "/student/lesson/{Id:int}"
+@using System.Net.Http.Json
+@inject HttpClient Http
+@inject UserSession Session
+<PageTitle>שיעור | SpeakReady</PageTitle>
+<RoleArea AllowedRole="UserRole.Student">
+    <div class="sr-page container">
+        <a class="sr-text-link" href="/student">חזרה למסלול</a>
+        @if (error != null) { <p role="alert">@error</p> }
+        else if (data == null) { <p>טוענים שיעור...</p> }
+        else
+        {
+            <h1 class="my-4" dir="auto">@data.Lesson.Title</h1>
+            <article class="sr-panel mb-4" dir="auto" style="white-space: pre-wrap; overflow-wrap: anywhere">@data.Lesson.Content</article>
+            @if (data.Exercises.Count == 0) { <p>אין עדיין תרגילים פעילים בשיעור.</p> }
+            else
+            {
+                var item = data.Exercises[index];
+                <section class="sr-panel">
+                    <p class="sr-kicker">תרגיל @(index+1) מתוך @data.Exercises.Count</p>
+                    <h2 dir="auto">@item.PromptText</h2>
+                    <p dir="auto" style="white-space: pre-wrap">@item.Instructions</p>
+                    <AudioRecorder @key="item.Id" MaxSeconds="item.MaxSeconds" />
+                    @if (data.Exercises.Count > 1)
+                    {
+                        <p>מעבר בין תרגילים מוחק את ההקלטה הנוכחית.</p>
+                        <div class="sr-toolbar">
+                            <button class="btn btn-outline-primary" disabled="@(index == 0)" @onclick="() => index--">לתרגיל הקודם</button>
+                            <button class="btn btn-primary" disabled="@(index + 1 == data.Exercises.Count)" @onclick="() => index++">לתרגיל הבא</button>
+                        </div>
+                    }
+                </section>
+            }
+        }
+    </div>
+</RoleArea>
+
+@code {
+    // נכתב בסיוע AI. מפתח התרגיל גורם לשחרור המיקרופון במעבר.
+    [Parameter] public int Id { get; set; }
+    private LessonDetails? data;
+    private int index;
+    private string? error;
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Session.Role != UserRole.Student) return;
+        int requested = Id;
+        data = null;
+        error = null;
+        index = 0;
+        try
+        {
+            var result = await Http.GetFromJsonAsync<LessonDetails>($"api/lessons/{requested}");
+            if (requested == Id) data = result;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            if (requested == Id) error = "השיעור אינו זמין כרגע. חזרו למסלול ונסו שוב.";
+        }
+    }
+}

@@ -3,7 +3,7 @@
 @inject IJSRuntime JS
 <div class="sr-recording">
     <span class="sr-mic" aria-hidden="true">●</span>
-    <p role="status">@(recording ? $"מקליטים · {seconds} שניות" : "הקלטת תשובה · עד שתי דקות")</p>
+    <p role="status">@(recording ? $"מקליטים · {seconds} שניות" : $"הקלטת תשובה · עד {MaxSeconds} שניות")</p>
     <button class="btn btn-primary" disabled="@(busy || recording || module is null)" @onclick="Start">@(preview is null ? "התחלת הקלטה" : "הקלטה מחדש")</button>
     <button class="btn btn-outline-primary" disabled="@(!recording)" @onclick="Stop">עצירה</button>
     @if (preview is not null) { <audio class="w-100 mt-3" src="@preview" controls aria-label="האזנה להקלטה שלך"></audio> }
@@ -11,6 +11,7 @@
     @if (error is not null) { <p class="text-danger" role="alert">@error</p> }
 </div>
 @code {
+    [Parameter] public int MaxSeconds { get; set; } = 120;
     private readonly string id = Guid.NewGuid().ToString("N");
     private IJSObjectReference? module;
     private DotNetObjectReference<AudioRecorder>? reference;
@@ -28,7 +29,7 @@
     {
         if (module is null || busy) return;
         busy = true; error = null; preview = null; seconds = 0;
-        try { await module.InvokeVoidAsync("start", id, reference, 120); if (!disposed) recording = true; }
+        try { await module.InvokeVoidAsync("start", id, reference, MaxSeconds); if (!disposed) recording = true; }
         catch (JSException) { error = "לא ניתן להפעיל מיקרופון. בדקו הרשאות והשתמשו בדפדפן עדכני דרך HTTPS או localhost."; }
         finally { busy = false; }
     }

@@ -173,3 +173,13 @@ PUT {{SpeakReady_HostAddress}}/api/users/{{testId}}/image
 Content-Type: application/json
 
 ""
+
+### 200: שיעורים שפורסמו בלבד, כולל מספר התרגילים הפעילים
+GET {{SpeakReady_HostAddress}}/api/lessons
+
+### החליפו את המזהה במזהה מהתשובה הקודמת. טיוטה או מזהה חסר מחזירים 404
+@lessonId = 1
+GET {{SpeakReady_HostAddress}}/api/lessons/{{lessonId}}
+
+### 401 ללא עוגיית כניסה של מנהל
+GET {{SpeakReady_HostAddress}}/api/admin/lessons

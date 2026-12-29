@@ -1,4 +1,6 @@
 using DAL;
+using Microsoft.AspNetCore.Authentication;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Model;
 using System.ComponentModel.DataAnnotations;
@@ -65,6 +67,12 @@ public class UsersController(UserDB users) : ControllerBase
     public async Task<ActionResult<User>> Login(LoginRequest request)
     {
         var user = await users.CheckLoginAsync(request.Username.Trim(), request.Password);
+        if (user?.Role == UserRole.Admin)
+        {
+            var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.Name, user.Id.ToString()) }, "LessonCookie");
+            await HttpContext.SignInAsync("LessonCookie", new ClaimsPrincipal(identity));
+        }
+        else await HttpContext.SignOutAsync("LessonCookie");
         return user is null ? Unauthorized(new { message = "פרטי כניסה שגויים או חשבון לא פעיל." }) : Ok(user);
     }
 

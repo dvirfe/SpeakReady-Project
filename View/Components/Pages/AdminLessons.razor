@@ -1,0 +1,230 @@
+@page "/admin/lessons"
+@using System.Net.Http.Json
+@inject UserSession Session
+@inject HttpClient Http
+
+<PageTitle>ניהול שיעורים | SpeakReady</PageTitle>
+<RoleArea AllowedRole="UserRole.Admin">
+    <div class="sr-page container">
+        <InnerHeading Eyebrow="ניהול תוכן" Title="שיעורים ותרגילים" Description="שמרו שיעור כטיוטה, הוסיפו תרגילים ופרסמו אותו במסלול התלמיד." />
+        <a class="sr-text-link" href="/admin">חזרה לאזור המנהל</a>
+        @if (error != null)
+        {
+            <p role="alert" class="alert alert-danger">@error</p>
+        }
+        @if (busy) { <p role="status">מעדכנים נתונים...</p> }
+        <fieldset disabled="@busy" class="mt-3">
+            @if (lesson == null)
+            {
+                <button class="btn btn-primary mb-3" @onclick="NewLesson">שיעור חדש</button>
+                @if (lessons == null)
+                {
+                    <button class="btn btn-outline-primary" @onclick="Reload">טעינה מחדש</button>
+                }
+                else if (lessons.Count == 0)
+                {
+                    <p>עדיין אין שיעורים. התחילו ביצירת טיוטה.</p>
+                }
+                else
+                {
+                    <div class="sr-table-wrap">
+                        <table class="table sr-table">
+                            <thead><tr><th>סדר</th><th>שיעור</th><th>תרגילים פעילים</th><th>מצב</th><th>ניהול</th></tr></thead>
+                            <tbody>
+                            @foreach (var row in lessons)
+                            {
+                                <tr>
+                                    <td>@row.SortOrder</td><td dir="auto">@row.Title</td><td>@row.ActiveCount</td>
+                                    <td>@(row.IsPublished ? "פורסם" : "טיוטה")</td>
+                                    <td><button class="btn btn-outline-primary" @onclick="() => Edit(row.Id)">עריכת שיעור</button></td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+            else if (exercise == null)
+            {
+                <section class="sr-panel mb-4">
+                    <h2>@(lesson.Id == 0 ? "יצירת שיעור" : "עריכת שיעור")</h2>
+                    <label for="title">כותרת השיעור</label>
+                    <input id="title" class="form-control mb-3" dir="auto" maxlength="150" @bind="lesson.Title" @bind:event="oninput" />
+                    <label for="content">הסבר ודוגמאות</label>
+                    <textarea id="content" class="form-control mb-3" rows="5" dir="auto" maxlength="15000" @bind="lesson.Content" @bind:event="oninput"></textarea>
+                    <label for="order">מיקום במסלול</label>
+                    <input id="order" class="form-control mb-3" type="number" min="0" @bind="lesson.SortOrder" />
+                    <div class="sr-toolbar">
+                        <button class="btn btn-primary" @onclick="() => SaveLesson(true)">@(lesson.IsPublished ? "שמירת שינויים" : "פרסום שיעור")</button>
+                        <button class="btn btn-outline-primary" @onclick="() => SaveLesson(false)">@(lesson.IsPublished ? "הסרה מפרסום" : "שמירת טיוטה")</button>
+                        <button class="btn btn-link" @onclick="Reload">חזרה לרשימה</button>
+                        @if (lesson.Id > 0 && !lesson.IsPublished && exercises.Count == 0)
+                        {
+                            <button class="btn btn-outline-danger" @onclick="AskDelete">מחיקת טיוטה</button>
+                        }
+                    </div>
+                </section>
+                @if (lesson.Id > 0)
+                {
+                    <section class="sr-panel">
+                        <h2>תרגילי השיעור</h2>
+                        <p>לפני מעבר לתרגילים יש לשמור שינויים בשיעור. תרגיל פעיל בשיעור שפורסם מוצג מיד לתלמידים.</p>
+                        <button class="btn btn-primary" @onclick="() => OpenExercise(new Exercise { SortOrder = exercises.Count + 1 })">תרגיל חדש</button>
+                        @foreach (var item in exercises)
+                        {
+                            <div class="sr-request">
+                                <div><strong dir="auto">@item.PromptText</strong>
+                                <p>@item.MaxSeconds שניות · @(item.IsActive ? "פעיל" : "מושבת")</p></div>
+                                <button class="btn btn-outline-primary" @onclick="() => OpenExercise(item)">עריכת תרגיל</button>
+                            </div>
+                        }
+                    </section>
+                }
+            }
+            else
+            {
+                <section class="sr-panel">
+                    <h2>@lesson.Title</h2>
+                    <label for="prompt">שאלה באנגלית</label>
+                    <textarea id="prompt" dir="ltr" class="form-control mb-3" maxlength="1000" @bind="exercise.PromptText" @bind:event="oninput"></textarea>
+                    <label for="instructions">הנחיות לתלמיד</label>
+                    <textarea id="instructions" dir="auto" class="form-control mb-3" maxlength="15000" @bind="exercise.Instructions" @bind:event="oninput"></textarea>
+                    <label for="position">סדר התרגיל</label>
+                    <input id="position" type="number" min="0" class="form-control mb-3" @bind="exercise.SortOrder" />
+                    <label for="seconds">משך הקלטה בשניות (1 עד 120)</label>
+                    <input id="seconds" type="number" min="1" max="120" class="form-control mb-3" @bind="exercise.MaxSeconds" />
+                    <label class="mb-3"><input type="checkbox" @bind="exercise.IsActive" /> תרגיל פעיל</label>
+                    <div class="sr-toolbar">
+                        <button class="btn btn-primary" @onclick="SaveExercise">שמירת תרגיל</button>
+                        <button class="btn btn-outline-primary" @onclick="CloseExercise">ביטול</button>
+                        @if (exercise.Id > 0)
+                        {
+                            <button class="btn btn-outline-danger" @onclick="AskDelete">מחיקת תרגיל</button>
+                        }
+                    </div>
+                </section>
+            }
+            @if (confirmDelete)
+            {
+                <div class="alert alert-warning mt-3">
+                    למחוק לצמיתות את הפריט?
+                    <button class="btn btn-danger" @onclick="Delete">אישור מחיקה</button>
+                    <button class="btn btn-link" @onclick="() => confirmDelete = false">ביטול מחיקה</button>
+                </div>
+            }
+        </fieldset>
+    </div>
+</RoleArea>
+
+@code {
+    // נכתב בסיוע AI. טופס העריכה נפרד מנתוני הרשימה עד לשמירה.
+    private const string Url = "api/admin/lessons";
+    private List<LessonSummary>? lessons;
+    private List<Exercise> exercises = [];
+    private Lesson? lesson;
+    private Exercise? exercise;
+    private bool busy, confirmDelete;
+    private string? error;
+
+    protected override Task OnInitializedAsync() => Reload();
+
+    private async Task Run(Func<Task> action)
+    {
+        if (busy || !Session.IsLoggedIn || Session.Role != UserRole.Admin) return;
+        busy = true;
+        error = null;
+        confirmDelete = false;
+        try { await action(); }
+        catch (HttpRequestException ex)
+        {
+            error = (int?)ex.StatusCode switch
+            {
+                401 or 403 => "אין הרשאת מנהל בתוקף. התחברו מחדש.",
+                409 => "הפעולה נחסמה. בדקו אם הפריט עדיין קיים או שיש נתונים התלויים בו.",
+                _ => "לא ניתן להשלים את הפעולה. בדקו את החיבור ונסו שוב."
+            };
+        }
+        catch (OperationCanceledException) { error = "תם זמן ההמתנה. בדקו את הנתונים לפני ניסיון נוסף."; }
+        finally { busy = false; }
+    }
+
+    private void NewLesson()
+    {
+        error = null;
+        lesson = new Lesson { SortOrder = (lessons?.Count ?? 0) + 1 };
+        exercises = [];
+    }
+
+    private Task Reload() => Run(LoadList);
+    private async Task LoadList()
+    {
+        lesson = null;
+        exercise = null;
+        lessons = null;
+        lessons = await Http.GetFromJsonAsync<List<LessonSummary>>(Url);
+    }
+
+    private Task Edit(int id) => Run(() => LoadLesson(id));
+    private async Task LoadLesson(int id)
+    {
+        var data = await Http.GetFromJsonAsync<LessonDetails>($"{Url}/{id}");
+        lesson = data!.Lesson;
+        exercises = data.Exercises;
+        exercise = null;
+    }
+
+    private Task SaveLesson(bool publish) => Run(async () =>
+    {
+        var item = lesson!;
+        error = LessonValidator.Validate(item);
+        if (error.Length > 0) return;
+        error = null;
+        var request = new Lesson { Title=item.Title, Content=item.Content, SortOrder=item.SortOrder, IsPublished=publish };
+        using var response = item.Id == 0 ? await Http.PostAsJsonAsync(Url,request)
+            : await Http.PutAsJsonAsync($"{Url}/{item.Id}",request);
+        response.EnsureSuccessStatusCode();
+        item.Id = await response.Content.ReadFromJsonAsync<int>();
+        item.IsPublished = publish;
+        if (publish) await LoadList();
+    });
+
+    private void AskDelete() => confirmDelete = true;
+    private void CloseExercise() { exercise = null; error = null; confirmDelete = false; }
+    private void OpenExercise(Exercise item)
+    {
+        CloseExercise();
+        exercise = new Exercise { Id=item.Id, PromptText=item.PromptText, Instructions=item.Instructions,
+            MaxSeconds=item.MaxSeconds, SortOrder=item.SortOrder, IsActive=item.IsActive };
+    }
+
+    private Task SaveExercise() => Run(async () =>
+    {
+        var item = exercise!;
+        error = LessonValidator.Validate(item);
+        if (error.Length > 0) return;
+        error = null;
+        string path = $"{Url}/{lesson!.Id}/exercises";
+        using var response = item.Id == 0 ? await Http.PostAsJsonAsync(path,item)
+            : await Http.PutAsJsonAsync($"{path}/{item.Id}",item);
+        response.EnsureSuccessStatusCode();
+        item.Id = await response.Content.ReadFromJsonAsync<int>();
+        exercises.RemoveAll(e => e.Id == item.Id);
+        exercises.Add(item);
+        exercises = exercises.OrderBy(e => e.SortOrder).ThenBy(e => e.Id).ToList();
+        exercise = null;
+    });
+
+    private Task Delete() => Run(async () =>
+    {
+        string path = $"{Url}/{lesson!.Id}";
+        if (exercise != null) path += $"/exercises/{exercise.Id}";
+        using var response = await Http.DeleteAsync(path);
+        response.EnsureSuccessStatusCode();
+        if (exercise == null) await LoadList();
+        else
+        {
+            exercises.RemoveAll(e => e.Id == exercise.Id);
+            exercise = null;
+        }
+    });
+}

@@ -31,7 +31,17 @@ builder.Services.AddSingleton(
     new UserDB(
         DatabaseInitializer.GetDatabaseConnectionString(
             serverConnection)));
+builder.Services.AddSingleton(new LessonDB(DatabaseInitializer.GetDatabaseConnectionString(serverConnection)));
+builder.Services.AddAuthentication("LessonCookie").AddCookie("LessonCookie", options =>
+{
+    options.Cookie.Name = "SpeakReady.Lessons";
+    options.Cookie.Path = "/api/admin";
+    options.ExpireTimeSpan = TimeSpan.FromHours(2);
+});
+builder.Services.AddAuthorization();
 var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseExceptionHandler();
 // בדיקה האם צריך ליצור משתמשי הדגמה.
 bool seed = builder.Configuration.GetValue<bool>("Seed:Enabled");
