@@ -1,4 +1,6 @@
 using DAL;
+using Microsoft.AspNetCore.Authentication;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Model;
 using System.ComponentModel.DataAnnotations;
@@ -9,6 +11,14 @@ namespace API.Controllers;
 [Route("api/[controller]")]
 public class UsersController(UserDB users) : ControllerBase
 {
+    private async Task<bool> CanManageAsync(int? owner = null)
+    {
+        if (!int.TryParse(User.Identity?.Name, out int id)) return false;
+        var caller = await users.GetUserByIdAsync(id);
+        return caller is { IsActive: true } && User.IsInRole(caller.Role.ToString())
+            && (owner.HasValue ? id == owner : caller.Role == UserRole.Admin);
+    }
+
     [HttpGet]
     public async Task<ActionResult<List<User>>> GetAll() => Ok(await users.GetAllUsersAsync());
 
@@ -65,12 +75,19 @@ public class UsersController(UserDB users) : ControllerBase
     public async Task<ActionResult<User>> Login(LoginRequest request)
     {
         var user = await users.CheckLoginAsync(request.Username.Trim(), request.Password);
+        if (user is not null)
+        {
+            var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.Name, user.Id.ToString()), new Claim(ClaimTypes.Role, user.Role.ToString()) }, "LessonCookie");
+            await HttpContext.SignInAsync("LessonCookie", new ClaimsPrincipal(identity));
+        }
+        else await HttpContext.SignOutAsync("LessonCookie");
         return user is null ? Unauthorized(new { message = "פרטי כניסה שגויים או חשבון לא פעיל." }) : Ok(user);
     }
 
     [HttpPut("{id:int:min(1)}/role")]
     public async Task<IActionResult> UpdateRole(int id, UpdateRoleRequest request)
     {
+        if (!await CanManageAsync()) return Forbid();
         if (!Enum.IsDefined(request.Role)) return BadRequest(new { message = "התפקיד אינו תקין." });
         if (await users.GetUserByIdAsync(id) is null) return NotFound();
         await users.UpdateUserRoleAsync(id, request.Role);
@@ -88,6 +105,7 @@ public class UsersController(UserDB users) : ControllerBase
     [HttpPut("{id:int:min(1)}/image")]
     public async Task<IActionResult> UpdateImage(int id, [FromBody] byte[] image)
     {
+        if (!await CanManageAsync(id)) return Forbid();
         if (image.Length > ProfileImage.MaxBytes || !ProfileImage.HasJpegMarkers(image))
             return BadRequest("Expected a JPEG image up to 1 MB.");
         if (!await users.UpdateProfileImageAsync(id, image)) return NotFound();
@@ -97,6 +115,7 @@ public class UsersController(UserDB users) : ControllerBase
     [HttpPut("{id:int:min(1)}/password")]
     public async Task<IActionResult> UpdatePassword(int id, UpdatePasswordRequest request)
     {
+        if (!await CanManageAsync(id)) return Forbid();
         string error = UserValidator.ValidatePassword(request.Password);
         if (error != "") return BadRequest(new[] { error });
         if (await users.GetUserByIdAsync(id) is null) return NotFound();
@@ -107,6 +126,7 @@ public class UsersController(UserDB users) : ControllerBase
     [HttpPut("{id:int:min(1)}/email")]
     public async Task<IActionResult> UpdateEmail(int id, UpdateEmailRequest request)
     {
+        if (!await CanManageAsync(id)) return Forbid();
         string error = UserValidator.ValidateEmail(request.Email);
         if (error != "") return BadRequest(new[] { error });
         var user = await users.GetUserByIdAsync(id);
@@ -122,6 +142,7 @@ public class UsersController(UserDB users) : ControllerBase
     [HttpPut("{id:int:min(1)}/active")]
     public async Task<IActionResult> UpdateActive(int id, UpdateActiveRequest request)
     {
+        if (!await CanManageAsync()) return Forbid();
         if (await users.GetUserByIdAsync(id) is null) return NotFound();
         await users.UpdateActiveAsync(id, request.IsActive);
         return NoContent();

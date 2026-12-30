@@ -3,7 +3,7 @@ using Model;
 
 namespace View.Services;
 
-public class UserSession
+public class UserSession(System.Net.CookieContainer cookies)
 {
     public int UserId { get; private set; }
     public string Username { get; private set; } = string.Empty;
@@ -42,6 +42,7 @@ public class UserSession
     public void Logout()
     {
         ProfileImageUrl = "";
+        foreach (System.Net.Cookie cookie in cookies.GetAllCookies()) cookie.Expired = true;
         UserId = 0;
         Username = string.Empty;
         FullName = string.Empty;

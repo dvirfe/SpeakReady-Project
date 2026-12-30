@@ -7,7 +7,11 @@ string apiBaseUrl = builder.Configuration["ApiBaseUrl"]
 ?? throw new InvalidOperationException(
     "ApiBaseUrl not found in appsettings.json.");
 
-builder.Services.AddScoped(sp => new HttpClient
+builder.Services.AddScoped<System.Net.CookieContainer>();
+builder.Services.AddScoped(sp => new HttpClient(new HttpClientHandler
+{
+    CookieContainer = sp.GetRequiredService<System.Net.CookieContainer>()
+})
 {
     BaseAddress = new Uri(apiBaseUrl)
 });

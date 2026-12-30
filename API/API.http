@@ -173,3 +173,13 @@ PUT {{SpeakReady_HostAddress}}/api/users/{{testId}}/image
 Content-Type: application/json
 
 ""
+
+### יש להתחבר תחילה ולשמור את עוגיית הכניסה בין הבקשות.
+### רשימת השיעורים של המורה המחובר בלבד. ללא כניסה 401, מנהל ותלמיד 403.
+GET {{SpeakReady_HostAddress}}/api/teacher/lessons
+
+### קבוצות של המורה המחובר
+GET {{SpeakReady_HostAddress}}/api/teacher/groups
+
+### מטלות של התלמיד המחובר לאחר כניסה כתלמיד
+GET {{SpeakReady_HostAddress}}/api/student/tasks

@@ -1,33 +1,32 @@
 @page "/student/lesson"
-<PageTitle>תרגול דיבור | SpeakReady</PageTitle>
-
+@page "/student/practice/{Step:int}"
+<PageTitle>תרגול עצמאי | SpeakReady</PageTitle>
 <RoleArea AllowedRole="UserRole.Student">
     <div class="sr-page container">
-        <InnerHeading Eyebrow="מספרים על חוויה" Title="סיפור קטן, צעד גדול." Description="המיקוד בשיעור: זמן עבר ותשובה הכוללת סיבה ודוגמה." />
-        <p class="sr-demo-note">תרגול אחד לדוגמה לכל תחנות המסלול. אפשר להקליט ולהאזין מקומית; אין שמירה או סימון השלמה.</p>
-        <div class="row g-4">
-            <div class="col-lg-8">
-                <article class="sr-panel sr-question">
-                    <span class="sr-badge">תרגול דיבור · כ־5 דקות</span>
-                    <h2 lang="en" dir="ltr">Describe a day you enjoyed recently. What made it special?</h2>
-                    <p>ספר איפה היית, מה עשית ולמה היום הזה היה מיוחד.</p>
-                    <AudioRecorder />
-                    <a class="sr-text-link mt-4 d-inline-block" href="/student/report">כך ייראה משוב לדוגמה</a>
-                </article>
-            </div>
-            <div class="col-lg-4">
-                <aside class="sr-panel">
-                    <h2>עזרה בדרך</h2>
-                    <p>חשוב על שלושה חלקים: מה קרה, איך הרגשת ולמה.</p>
-                    <ul class="sr-list" dir="ltr" lang="en">
-                        <li>Last weekend, I…</li>
-                        <li>I enjoyed it because…</li>
-                        <li>For example…</li>
-                    </ul>
-                    <a class="sr-text-link" href="/student">חזרה למסלול</a>
-                </aside>
-            </div>
-        </div>
+        <a class="sr-text-link" href="/student">חזרה למסלול העצמאי</a>
+        @if (Step >= 1 && Step <= Questions.Length)
+        {
+            var item = Questions[Step-1];
+            <InnerHeading Eyebrow="תרגול עצמאי" Title="@item.Title" Description="@item.Guide" />
+            <article class="sr-panel sr-question">
+                <h2 lang="en" dir="ltr">@item.Prompt</h2>
+                <p dir="ltr" lang="en">@item.Hint</p>
+                <AudioRecorder @key="Step" />
+            </article>
+        }
+        else { <p>התחנה לא נמצאה.</p> }
     </div>
 </RoleArea>
 
+@code {
+    [Parameter] public int Step { get; set; } = 3;
+    private static readonly (string Title, string Guide, string Prompt, string Hint)[] Questions =
+    [
+        ("מכירים את נקודת הפתיחה","תארו מקום אהוב בסביבה שלכם.","Where do you live? What do you like about it?","I live in… My favorite place is…"),
+        ("קצת על עצמי","ספרו על תחביב ותנו דוגמה.","What do you enjoy doing in your free time?","In my free time… For example…"),
+        ("חוויה מהעבר","ספרו מה קרה ואיך הרגשתם.","Describe a day you enjoyed recently. What made it special?","Last weekend… I enjoyed it because…"),
+        ("בונים תשובה מלאה","הציגו בחירה, נימוק ודוגמה.","Which school subject do you find most useful? Why?","I find… useful because… For instance…"),
+        ("הדעה שלי חשובה","הסבירו את עמדתכם בנושא טלפונים בכיתה.","Should students be allowed to use phones in class?","In my opinion… One reason is…"),
+        ("עוצרים לראות את הדרך","הציגו מטרה אישית ודרך להשגתה.","What would you like to improve this year? How will you do it?","My goal is… To achieve it, I will…")
+    ];
+}

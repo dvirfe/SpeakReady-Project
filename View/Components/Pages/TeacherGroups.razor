@@ -1,0 +1,111 @@
+@page "/teacher/groups"
+@using System.Net.Http.Json
+@inject HttpClient Http
+@inject UserSession Session
+<PageTitle>קבוצות ומטלות | SpeakReady</PageTitle>
+<RoleArea AllowedRole="UserRole.Teacher">
+    <div class="sr-page container">
+        <InnerHeading Eyebrow="אזור המורה" Title="קבוצות ומטלות" Description="שתפו את הקוד עם תלמידי הקבוצה ובחרו עבורם תרגילים מהשיעורים שפרסמתם." />
+        <a class="sr-text-link" href="/teacher/lessons">ניהול שיעורים ותרגילים</a>
+        <p role="status" class="mt-3">@message</p>
+        <fieldset disabled="@busy">
+            <div class="row g-4">
+                <div class="col-lg-6">
+                    <section class="sr-panel h-100">
+                        <h2>הקבוצות שלי</h2>
+                        <label for="group-name">שם הקבוצה החדשה</label>
+                        <input id="group-name" class="form-control" maxlength="100" @bind="name" />
+                        <button class="btn btn-primary my-3" @onclick="Create">יצירת קבוצה</button>
+                        @foreach (var group in groups)
+                        {
+                            <p><strong>@group.Name</strong> · @group.Members תלמידים · קוד הצטרפות <b dir="ltr">@group.Code</b></p>
+                        }
+                    </section>
+                </div>
+                <div class="col-lg-6">
+                    <section class="sr-panel h-100">
+                        <h2>שיוך מטלה</h2>
+                        @if (groups.Count == 0) { <p>צרו קבוצה כדי להתחיל.</p> }
+                        else if (choices.Count == 0) { <p>פרסמו שיעור עם תרגיל פעיל כדי לשייך מטלה.</p> }
+                        else
+                        {
+                            <label for="group">קבוצה</label>
+                            <select class="form-select mb-2" id="group" @bind="groupId">
+                                @foreach (var g in groups) { <option value="@g.Id">@g.Name (@g.Code)</option> }
+                            </select>
+                            <label for="exercise">תרגיל</label>
+                            <select class="form-select mb-2" id="exercise" @bind="exerciseId">
+                                @foreach (var c in choices) { <option value="@c.Id">@c.Title · @c.Prompt</option> }
+                            </select>
+                            <label for="due">תאריך הגשה</label>
+                            <input class="form-control" id="due" type="date" @bind="due" />
+                            <button class="btn btn-primary mt-3" @onclick="Assign">שיוך מטלה לקבוצה</button>
+                        }
+                    </section>
+                </div>
+            </div>
+            <h2 class="mt-4">מטלות לפי סדר המסלול</h2>
+            @if (tasks.Count == 0) { <p>עדיין לא שויכו מטלות.</p> }
+            @foreach (var task in tasks)
+            {
+                <article class="sr-panel mb-3">
+                    <h3>@task.GroupName · @task.Title</h3>
+                    <p dir="auto">@task.Prompt</p>
+                    <p>עד @task.DueDate.ToString("dd.MM.yyyy") · @(task.Visible ? "זמינה לתלמידים" : "מוסתרת מהתלמידים")</p>
+                    <button class="btn btn-outline-danger" @onclick="() => Withdraw(task.Id)">ביטול שיוך</button>
+                </article>
+            }
+        </fieldset>
+    </div>
+</RoleArea>
+
+@code {
+    private List<GroupInfo> groups = [];
+    private List<TaskChoice> choices = [];
+    private List<ClassTask> tasks = [];
+    private string name = "", message = "";
+    private int groupId, exerciseId;
+    private DateTime due = DateTime.Today.AddDays(7);
+    private bool busy;
+
+    protected override Task OnInitializedAsync() => Run();
+    private Task Create() => Run(() => Http.PostAsJsonAsync("api/teacher/groups",name),"הקבוצה נוצרה.");
+    private Task Assign() => Run(() => Http.PostAsJsonAsync("api/teacher/tasks",new AssignRequest(groupId,exerciseId,due)),"המטלה שויכה לקבוצה.");
+    private Task Withdraw(int id) => Run(() => Http.DeleteAsync($"api/teacher/tasks/{id}"),"השיוך בוטל.");
+
+    private async Task Run(Func<Task<HttpResponseMessage>>? action = null, string success = "")
+    {
+        if (busy || Session.Role != UserRole.Teacher) return;
+        busy = true;
+        try
+        {
+            if (action != null)
+            {
+                using var response = await action();
+                if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
+                {
+                    message = "התרגיל כבר משויך לקבוצה או שאינו זמין.";
+                    return;
+                }
+                if (response.StatusCode == System.Net.HttpStatusCode.BadRequest)
+                {
+                    message = "יש להזין שם לקבוצה ולבחור תאריך מהיום ואילך.";
+                    return;
+                }
+                response.EnsureSuccessStatusCode();
+                name = "";
+            }
+            groups = await Http.GetFromJsonAsync<List<GroupInfo>>("api/teacher/groups") ?? [];
+            choices = await Http.GetFromJsonAsync<List<TaskChoice>>("api/teacher/choices") ?? [];
+            tasks = await Http.GetFromJsonAsync<List<ClassTask>>("api/teacher/tasks") ?? [];
+            if (!groups.Any(g => g.Id == groupId)) groupId = groups.FirstOrDefault()?.Id ?? 0;
+            if (!choices.Any(e => e.Id == exerciseId)) exerciseId = choices.FirstOrDefault()?.Id ?? 0;
+            message = success;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            message = "לא ניתן לעדכן את התצוגה. חזרו לאזור המורה ונסו שוב.";
+        }
+        finally { busy = false; }
+    }
+}
